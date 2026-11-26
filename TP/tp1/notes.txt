@@ -1,0 +1,380 @@
+1- intro/contexte: 
+on dit que la on va faire un tp sur des bases de donnée nosql, il existes 4 types:
+(les 4 types et leur def)
+, mais nou son va se focus sur 2, redis et mongodb en les decrivant un peu....
+
+2- REDIS: base de donnée de type non relationnelle qui se base sur le principe clé clé valeur...
+2.1Installation et démarrage:
+On a deux choix, soit installer redis sur la machine directement, ou utiliser docker. moi j'ai utilisé docker avec "docker run --name my-redis redis" et puis j'ai lancé directement le "command line interface" avec "docker exec -it my-redis redis-cli" pour acceder a la ligne de commande de redis et maintenat pouvoir manipuler la bdd
+
+Le langage de REDIS COMPTE  4 fonction(ou jsp comment les appeler) principale qui sont les ordres CRUD
+- CREATE: SET <CLÉ> <Valeur>: exemple set demo "Bonjour", set nom "Mehamli"
+- READ : Get <clé> et retourne valuer. Ex: Get nom
+- UPDATE : SET aussi . exemple SET nom "Dupont"
+- DELETE: del <clé> et retourne un code d'erreur 1 si la suprresion a abouti et 0 sinon(clé non existant). ex: del nom
+
+
+incr <clé> 
+decr <clé>
+("clé doit etre un integer sinon on aure une rreur)
+
+
+2.3un titre
+les variables sont ram et pas sur le disque, mais on peut definir le concept de la duréee de vie d'une clé. Ce concept consiste a definir le temps pendant lequel une clé reste stockée dans la bdd avant d'expirer automatiquement.
+On oeut consulter la duree de vie avec ttl <clé> et on aura -1 si ya pas de duree de vie definis, -2 si la clé est inexistante et 0 ou pkus  qui equivant au temps restants (jsp avec quelle unité)
+avec expire on peut definir le ttl, expire <clé> <temps>
+On peut aussi definir le ttl lors de la création avec SET <clé> <valeur> EXPT <ttl>
+On peut enlver le le ttl defini avec persist <clé>
+
+2.4Structre de donnée dans redis
+2.4.1
+On peut definir une liste sur redis, Lpush <clé> <valuer> pour inserer a gauche et rpush <clé> <valuer> pour inserer a droite.
+Pour afficher notre liste (ou un partie) LRANGE <clé> <i_depart> <i_fin> sachant que l'indexation commence 0 et le dernier element est -1
+Suppresion: Lpop <clé> ou RPOP <clé>
+
+2.4.2: les set: les ensembles dans redis: contrairement au liste les ensembles ne peuvent pas contenir de doublons
+- decalreer un ensemble: SADD <clé> <val1> <val2> ..
+- afficher les elements de l'ensembles: SMEMBERS <clé>
+- supprimer: l'ordre n'est pas garanti donc pour supprimer un element il faut preciser sa valeur et non son indeice? SREM <clé> <val1>
+- union entre deux ensemble: SUNION <cle_set1> <cle-set>, si un element est present dans les deux ensembles, leur unnion gardera un seul seulement garantissant ainsi l'unicité 
+
+2.4.2 sorted set: variante de set ordonnée, Un Sorted Set associe à chaque élément un score numérique. Les éléments sont automatiquement ordonnés selon leur score croissant.
+- declaration et ajout: ZADD <clé> <score1> <val1> <score 2> <val2>
+- Afficher: ZRANGE <clé> <borne_inf> <borne_sup> avec des options pou raffiche rle score si necessaire), ZREVRANGE pour affichage en ordre decroissant
+- ZRANK <clé> <val_i> pour avoir l'indice de la valeur 
+- supprimer: ZREM
+- ZUNION
+
+Petite parenthese:
+Sur une BDD relationnelle quand on a besoin d'une donnée on doit la charger dans la RAM donc on accede au disque mais on recupere pas que la donnée mais tout son bloc d'une taille de 512*8=4096octets donc on ramene des données dont on en a pas besoin.
+temps d'accés: memoire principale 10^(-8)s, debit 4Go/s 
+disque:t"mps d'acces 10^(-2)s, 20 40 fois plu slent que la memoire principale
+
+HSET:
+création: HSET <clé> <field> <valeur> <field2> <val2> ..., avant il fallait utiliser MHSET pour faire une insertion avec multiples champs mais mainetnant hset le permet
+- affichage HGETALL <clé> ou hget <key> <field> pour affiche un champ en articulier
+- incrementer une valeu int: HINCRCBY <key> <field> <increment> 
+- HVALS pour afficher que les valeurs sans les champs
+
+pub/sub: tres utilisé dans des app temps reel, echange de msg , envoie de notif, insription sur des canaux de communication.
+Le Pub/Sub (Publish/Subscribe) est un mécanisme de communication dans Redis qui permet à plusieurs applications ou clients de communiquer en temps réel grâce à des messages, sans avoir besoin de se connaître directement.
+L'idée est simple :
+- Subscriber (abonné) : s'abonne à un canal pour recevoir les messages publiés. Subscribe <channel> 
+- Publisher (éditeur) : envoie un message sur un canal. Publish <canal> <message>
+- Channel (canal) : espace de communication dans lequel les messages sont diffusés.
+
+on peut publier un message pour un client specifique. publish <user> <msg>
+on peut s'inscrire a plusieurs canaux par exemple a ceux qui commencent avec une chaine de caractere en utilsant un oattern pour le nom des canaux, Psubscribe <pattern>.
+
+
+Pour avoir toutes les clés sauvegarder on utilise "Keys *"
+Redis mis a dispo 16 bdd indexé de 0 a 15, par defaut on est connecté à la 0, et si on veut changer il suffit de faire "SELECT <index>".
+
+
+
+
+Partie 2: mongo db prise en main
+MONGODB est un sgbd non relationnel NoSQL de type document. Un enregistrement dans MongoDB est un document, qui est une structure de données composée de paires de champs et de valeurs. Les documents MongoDB sont similaires aux objets JSON. Les valeurs des champs peuvent inclure d'autres documents, tableaux et tableaux de documents.
+Les avantages supplémentaires du modèle de données documentaires sont:
+    Les documents correspondent à des types de données natifs dans de nombreux langages de programmation.
+    Les documents et tableaux intégrés réduisent le besoin de jointures coûteuses qui peuvent ralentir les performances.
+    Les schémas dynamiques supportent le polymorphisme, qui permet des structures variées entre les documents d'une même collection.
+MongoDB stocke des documents dans Collections. Les collections sont similaires aux tables relationnelles mais ne font pas respecter un schéma rigide et prédéfini.
+
+Requetes:
+1.Afficher les 5 films sortis depuis 2015.
+	db.movies.find({ year: { $gte: 2015}}).limit(5)
+2.Trouver tous les films dont le genre est “Comedy”.
+	db.movies.find({ genres: "Comedy" })
+3.Afficher les films sortis entre 2000 et 2005.
+	db.movies.find({ year: { $gte: 2000, $lte: 2005 }})
+4.Afficher les films de genres “Drama” ET “Romance”.
+	db.movies.find({ genres: { $all: ["Drama", "Romance"] }}, {title: 1, genres: 1})
+je n'affiche que titre et genres pour avoir un affichage plus lisibles
+5.Afficher les films sans champ rated.
+	db.movies.find({ rated: { $exists: false  }}, {title: 1})
+6.Afficher le nombre de films par année.
+On doit y proceder avec aggreagte. on doit d'abord grouper les film par année en calculant, puis trier par année
+	db.movies.aggregate([
+		{ $group : {_id: "$year", total: {$sum:1}}},
+		{ $sort: {_id: 1}}
+	])
+
+7.Afficher la moyenne des notes IMDb par genre.
+	db.movies.aggregate([
+		{ $unwind : "$genres" },
+		{ $group : {_id: "$genres", moyenne_imdb: {$avg:"$imdb.rating"}}},
+		{ $sort: {moyenne_imdb: 1}}
+	])
+
+8.Afficher le nombre de films par pays.
+	db.movies.aggregate([
+		{ $unwind : "$countries" },
+		{ $group : {_id: "$countries", total: {$sum:1}}},
+		{ $sort: {total: -1}}
+	])
+
+9.Afficher les top 5 réalisateurs. (je considere que on classe les realisateurs par la moyenne des notes imdb de leur film)
+	db.movies.aggregate([
+		{ $unwind : "$directors" },
+		{ $group : {_id: "$directors", moyenne: {$avg:"$imdb.rating"}}},
+		{ $sort: {moyenne: -1}},
+		{ $limit: 5 }
+	])
+
+10.Afficher les films triés par note IMDb.
+	db.movies.aggregate([
+		{ $sort: {"imdb.rating": -1}},
+		{ $project: {title: 1, "idmb.rating": 1}}
+	])
+
+
+11.Ajouter un champ etat.
+	db.movies.updateOne(
+  		{ title: "White Shadows" },
+  		{ $set: { etat: "xxxx" } }
+	)
+12.Incrémenter les votes IMDb de 100 par exemple.
+	db.movies.updateMany(
+  		{ title: "White Shadows" },
+  		{ $inc: { "imdb.votes": 100 } }
+	)
+13.Supprimer le champ poster.
+	db.movies.updateMany({}, { $unset: { poster: "" } })
+14.Modifier le réalisateur.
+	db.movies.updateOne(
+  		{ director: "White Shadows" },
+  		{ $set: { directors: ["xxxx"] } }
+	)
+15.Afficher les films les mieux notés par décennie.
+- on garde que les films notées avec match
+- une decennie c'est annee - (annee%10)
+- mieux notée donc tri decroissant
+- ....
+	db.movies.aggregate([
+	  { $match:{ 
+	  	"imdb.rating": { $exists: true },
+	  	year: { $type: "number" }
+	  	}},
+	  { $project: {
+	      title: 1,
+	      "imdb.rating": 1,
+	      decade: { $subtract: ["$year", { $mod: ["$year", 10] }] }
+	  }},
+	  { $sort: { "imdb.rating": -1 } },
+	  { $group: {
+	      _id: "$decade",
+	      title: { $first: "$title" },
+	      maxRating: { $max: "$imdb.rating" }
+	  }},
+	  { $sort: { _id: 1 } }
+	])
+16.Afficher les films dont le titre commence par “Star”.
+	db.movies.find({title: /^Star/})
+17.Afficher les films avec plus de 2 genres.
+	db.movies.find(
+	  { genres: { $type: "array" }, $expr: { $gt: [{ $size: "$genres" }, 2] } },
+	  { title: 1, genres: 1 }
+	)
+18.Afficher les films de Christopher Nolan.
+	db.movies.find(
+	  { directors: "Christopher Nolan" },
+	  { title: 1, year: 1, "imdb.rating": 1 }
+	)
+
+19.Créer un index sur year.
+	db.movies.createIndex({ year: 1})
+20.Vérifier les index existants.
+	db.movies.getIndexes()
+21.Comparer deux requêtes avec et sans index (utiliser explain()).
+Sans index, MongoDB lit les 21349 documents de la collection (c’est le nombre de documents) pour trouver les 372 films de 1995. Avec l’index, il parcourt les 372 entrées correspondantes de year_1, puis lit seulement ces 372 documents.
+22.Supprimer l’index sur year.
+	db.movies.dropIndex({ year: 1 })
+23.Créer un index composé sur year et imdb.rating.
+	db.movies.createIndex({year: 1, "imdb.rating": -1})
+	
+	
+Partie 3: prise en main avec bd films
+1- Les bd ont ete bien importé ON PEUT LE VERIFIE AVEC db.films.countDocuments()
+ et on retourbe 278 documents ce qui et logique
+ 
+ 2- la commande renvoie un seul document, celui du film « La Guerre des étoiles » (_id: 'movie:11', sorti en 1977). Le document contient les champs title, year, genre, summary, country, director, actors, et grades. Les champs director, actors et grades sont imbriqués : director est un sous-document, actors et grades sont des tableaux.
+ 
+ 3- db.films.find({genre : "Action"}, {title: 1})
+il s'agit de ces films
+[
+  { _id: 'movie:24', title: 'Kill Bill : Volume 1' },
+  { _id: 'movie:98', title: 'Gladiator' },
+  { _id: 'movie:218', title: 'Terminator' },
+  { _id: 'movie:180', title: 'Minority Report' },
+  { _id: 'movie:272', title: 'Batman Begins' },
+  { _id: 'movie:280', title: 'Terminator 2: Judgment Day' },
+  { _id: 'movie:346', title: 'Les sept samouraïs' },
+  { _id: 'movie:393', title: 'Kill Bill : Volume 2' },
+  { _id: 'movie:558', title: 'Spider-Man 2' },
+  { _id: 'movie:562', title: 'Piège de cristal' },
+  { _id: 'movie:603', title: 'Matrix' },
+  { _id: 'movie:754', title: 'Volte/Face' },
+  { _id: 'movie:839', title: 'Duel' },
+  { _id: 'movie:949', title: 'Heat' },
+  { _id: 'movie:861', title: 'Total Recall' },
+  { _id: 'movie:967', title: 'Spartacus' },
+  { _id: 'movie:1571', title: 'Die Hard 4 : Retour en enfer' },
+  { _id: 'movie:1573', title: '58 minutes pour vivre' },
+  { _id: 'movie:1572', title: 'Une Journée en enfer' },
+  { _id: 'movie:4034', title: "L'Homme de Rio" }
+]
+
+4- db.films.countDocuments({ genre: "Action" })
+36 films de genres action
+
+5- lesfilms> db.films.find({ genre: "Action", country: "FR" }, {title: 1})
+[
+  { _id: 'movie:4034', title: "L'Homme de Rio" },
+  { _id: 'movie:9322', title: 'Nikita' },
+  { _id: 'movie:25253', title: 'Les tontons flingueurs' }
+]
+lesfilms> 
+
+6- db.films.find({ genre: "Action", country: "FR", year: 1963 }, {title: 1})
+[ { _id: 'movie:25253', title: 'Les tontons flingueurs' } ]
+
+7- db.films.find({ genre: "Action", country: "FR" }, { grades: 0 })
+
+8- db.films.find({ genre: "Action", country: "FR" }, { grades: 0, _id: 0 })
+
+9- db.films.find({ genre: "Action", country: "FR" }, {title: 1, grades: 1, _id: 0})
+[
+  {
+    title: "L'Homme de Rio",
+    grades: [
+      { note: 4, grade: 'D' },
+      { note: 30, grade: 'E' },
+      { note: 34, grade: 'E' },
+      { note: 28, grade: 'F' }
+    ]
+  },
+  {
+    title: 'Nikita',
+    grades: [
+      { note: 88, grade: 'F' },
+      { note: 36, grade: 'C' },
+      { note: 74, grade: 'D' },
+      { note: 62, grade: 'D' }
+    ]
+  },
+  {
+    title: 'Les tontons flingueurs',
+    grades: [
+      { note: 35, grade: 'C' },
+      { note: 48, grade: 'F' },
+      { note: 64, grade: 'C' },
+      { note: 42, grade: 'F' }
+    ]
+  }
+]
+
+10-db.films.find(
+...   { genre: "Action", country: "FR", "grades.note": { $gt: 10 } },
+...   { title: 1, "grades.note": 1, _id: 0 }
+... )
+[
+  {
+    title: "L'Homme de Rio",
+    grades: [ { note: 4 }, { note: 30 }, { note: 34 }, { note: 28 } ]
+  },
+  {
+    title: 'Nikita',
+    grades: [ { note: 88 }, { note: 36 }, { note: 74 }, { note: 62 } ]
+  },
+  {
+    title: 'Les tontons flingueurs',
+    grades: [ { note: 35 }, { note: 48 }, { note: 64 }, { note: 42 } ]
+  }
+]
+
+ça renvoie les films qui en "au moins" une note superieur à 10
+
+11-
+db.films.find(
+...   {
+...     genre: "Action",
+...     country: "FR",
+...     $expr: { $gt: [{ $min: "$grades.note" }, 10] }
+...   },
+...   { title: 1, "grades.note": 1, _id: 0 }
+... )
+[
+  {
+    title: 'Nikita',
+    grades: [ { note: 88 }, { note: 36 }, { note: 74 }, { note: 62 } ]
+  },
+  {
+    title: 'Les tontons flingueurs',
+    grades: [ { note: 35 }, { note: 48 }, { note: 64 }, { note: 42 } ]
+  }
+]
+
+12-db.films.distinct("genre")
+[
+  'Action',          'Adventure',
+  'Aventure',        'Comedy',
+  'Comédie',         'Crime',
+  'Drama',           'Drame',
+  'Fantastique',     'Fantasy',
+  'Guerre',          'Histoire',
+  'Horreur',         'Musique',
+  'Mystery',         'Mystère',
+  'Romance',         'Science Fiction',
+  'Science-Fiction', 'Thriller',
+  'War',             'Western'
+]
+13-db.films.distinct("grades.grade")
+[ 'A', 'B', 'C', 'D', 'E', 'F' ]
+
+14- db.films.find({ "actors._id": { $in: ["artist:4", "artist:18", "artist:11"] } })
+
+15- db.films.find({ summary: { $exists: false } })
+tous les films ont des resumés
+
+16- 
+db.films.find(
+...   {
+...     year: 1997,
+...     actors: { $elemMatch: { first_name: "Leonardo", last_name: "DiCaprio" } }
+...   },
+...   { title: 1, _id: 0 }
+... )
+[ { title: 'Titanic' } ]
+
+
+17-
+db.films.find(
+...   {
+...     year: 1997,
+...     actors: { $elemMatch: { first_name: "Leonardo", last_name: "DiCaprio" } }
+...   },
+...   { title: 1, _id: 0 }
+... )
+[ { title: 'Titanic' } ]
+lesfilms> db.films.find(
+...   {
+...     $or: [
+...       { year: 1997 },
+...       { actors: { $elemMatch: { first_name: "Leonardo", last_name: "DiCaprio" } } }
+...     ]
+...   },
+...   { title: 1, _id: 0 }
+... )
+[
+  { title: 'Jackie Brown' },
+  { title: 'Le monde perdu : Jurassic Park' },
+  { title: 'Starship Troopers' },
+  { title: 'Titanic' },
+  { title: 'Volte/Face' },
+  { title: 'On connaît la chanson' },
+  { title: 'Inception' },
+  { title: 'Django Unchained' },
+  { title: 'The Revenant' }
+]
+
