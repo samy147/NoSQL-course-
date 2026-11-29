@@ -101,4 +101,86 @@ Exemple de mise a jour : on lit d'abord la _rev du document, puis on envoie la m
 PARTIE 2 : MAPREDUCE
 ====================
 
-(a completer)
+MapReduce est un modele de traitement de donnees en deux etapes, concu pour calculer des resultats sur de grands volumes de documents en les repartissant sur plusieurs machines.
+
+Dans CouchDB, les documents sont independants les uns des autres. Chacun peut donc etre traite separement, ce qui permet de faire les calculs en parallele. C'est ce principe qu'exploite MapReduce.
+
+
+Les deux etapes
+---------------
+
+1. Map : une fonction parcourt chaque document et emet zero, une ou plusieurs paires (cle, valeur) avec emit(cle, valeur). La cle definit le groupe auquel appartient la valeur.
+
+Ensuite, CouchDB trie les paires emises par cle et les stocke dans un index. C'est l'equivalent de l'etape intermediaire "sort and shuffle" des frameworks MapReduce classiques, mais ici le tri est fait par l'index de la vue.
+
+2. Reduce : pour chaque cle, les valeurs emises sont combinees en un resultat unique. Dans CouchDB, la fonction reduce est facultative. Plusieurs fonctions predefinies existent : _sum, _count et _stats.
+
+Exemple theorique : lors du depouillement d'un vote, au lieu de compter enveloppe par enveloppe, on repartit les enveloppes entre plusieurs personnes. Chacune compte les voix de chaque candidat : c'est la fonction map. A la fin, on additionne les resultats partiels pour obtenir le total exact : c'est la fonction reduce.
+
+
+Exemple pratique : nombre de films par annee
+--------------------------------------------
+
+Map : on emet l'annee comme cle et le titre comme valeur, pour chaque film.
+
+    function (doc) {
+      emit(doc.year, doc.title);
+    }
+
+Cette fonction produit un couple (annee, titre) par document. Dans Fauxton, les couples apparaissent tries par annee : c'est le resultat du tri effectue par l'index.
+
+Reduce : pour compter les films par annee, la solution la plus simple est la fonction predefinie _count.
+
+    _count
+
+Ou sinon 
+
+    function (keys, values) {
+      return values.length;
+    }
+
+
+Creer la vue avec curl
+----------------------
+
+Le document de design regroupe les vues. Ici, il s'appelle demoMapReduce et la vue films_par_annee.
+
+    curl -X PUT http://admin:motdepasse@localhost:5984/films/_design/demoMapReduce \
+      -H "Content-Type: application/json" \
+      -d '{
+        "views": {
+          "films_par_annee": {
+            "map": "function (doc) { emit(doc.year, doc.title); }",
+            "reduce": "_count"
+          }
+        }
+      }'
+
+
+
+Interroger la vue avec curl
+---------------------------
+
+Voir les paires emises, triees par annee (sans reduction) :
+
+    curl "http://admin:motdepasse@localhost:5984/films/_design/demoMapReduce/_view/films_par_annee?reduce=false"
+
+Nombre de films par annee :
+
+    curl "http://admin:motdepasse@localhost:5984/films/_design/demoMapReduce/_view/films_par_annee?group=true"
+
+Nombre de films pour une annee precise :
+
+    curl "http://admin:motdepasse@localhost:5984/films/_design/demoMapReduce/_view/films_par_annee?key=2010&group=true"
+
+Nombre de films sur une plage d'annees :
+
+    curl "http://admin:motdepasse@localhost:5984/films/_design/demoMapReduce/_view/films_par_annee?startkey=2000&endkey=2010&group=true"
+
+Nombre total de films (sans group=true, CouchDB renvoie une seule ligne) :
+
+    curl "http://admin:motdepasse@localhost:5984/films/_design/demoMapReduce/_view/films_par_annee"
+
+
+
+
