@@ -1,0 +1,104 @@
+TP2 : COUCHDB ET MAPREDUCE
+
+PARTIE 1 : PRISE EN MAIN DE COUCHDB
+===================================
+
+1.1 Presentation
+
+CouchDB est un SGBD NoSQL de type documentaire. Il stocke des documents au format JSON et expose toutes ses fonctionnalites sous forme d'API REST : on interagit avec lui par des requetes HTTP.
+
+Les operations CRUD (Create, Read, Update, Delete) correspondent aux verbes HTTP :
+
+- Creer une base ou un document : PUT ou POST     (ex. PUT /films)
+- Lire                           : GET             (ex. GET /films/inception)
+- Mettre a jour                  : PUT avec _rev   (ex. PUT /films/inception)
+- Supprimer                      : DELETE avec _rev (ex. DELETE /films/inception?rev=...)
+
+Comme la plupart des SGBD NoSQL, CouchDB n'impose pas de schema : deux documents d'une meme base peuvent avoir des champs differents.
+
+Documentation officielle : https://docs.couchdb.org
+
+
+1.2 Installation avec Docker
+
+J'utilise Docker pour lancer CouchDB sans l'installer sur la machine. Un volume nomme (couchdb_data) assure la persistance des donnees, meme si le conteneur est arrete ou supprime.
+
+    docker run -d --name couchdb \
+      -p 5984:5984 \
+      -e COUCHDB_USER=admin \
+      -e COUCHDB_PASSWORD=motdepasse \
+      -v couchdb_data:/opt/couchdb/data \
+      couchdb:3
+
+Gestion du conteneur :
+
+    docker start couchdb
+    docker stop couchdb
+
+
+1.3 Outils de communication avec le serveur
+
+- Fauxton, l'interface graphique integree : http://localhost:5984/_utils
+- curl en ligne de commande, utilise dans ce TP
+- Postman ou un plugin equivalent pour tester les requetes HTTP
+
+
+1.4 Creation de la base films
+
+    curl -X PUT http://admin:motdepasse@localhost:5984/films
+
+
+1.5 Insertion d'un document
+
+a) Directement depuis la ligne de commande, avec un identifiant choisi :
+
+    curl -X PUT http://admin:motdepasse@localhost:5984/films/inception \
+      -H "Content-Type: application/json" \
+      -d '{"titre": "Inception", "annee": 2010}'
+
+b) Depuis un fichier JSON (film.json) :
+
+    curl -X POST http://admin:motdepasse@localhost:5984/films \
+      -H "Content-Type: application/json" \
+      --data-binary @film.json
+
+Ici, POST laisse CouchDB generer l'identifiant.
+
+
+1.6 Insertion d'une collection de documents
+
+Avec l'endpoint _bulk_docs, on insere plusieurs documents en une seule requete. Le fichier doit avoir la forme {"docs": [...]} :
+
+    curl -X POST http://admin:motdepasse@localhost:5984/films/_bulk_docs \
+      -H "Content-Type: application/json" \
+      --data-binary @films_couchdb.json
+
+
+1.7 Recuperer un document a partir de son identifiant
+
+    curl http://admin:motdepasse@localhost:5984/films/inception
+
+Pour recuperer tous les documents d'une base :
+
+    curl "http://admin:motdepasse@localhost:5984/films/_all_docs?include_docs=true"
+
+
+1.8 Gestion des identifiants et des revisions
+
+- _id : identifiant du document. Si on ne le fournit pas (avec POST), CouchDB en genere un automatiquement, sous forme d'une longue chaine de caracteres hexadecimaux.
+- _rev : numero de revision du document, attribue par CouchDB a chaque creation ou modification. Pour modifier ou supprimer un document, il faut fournir sa _rev courante. Sans elle, CouchDB renvoie une erreur 409 Conflict.
+
+Exemple de mise a jour : on lit d'abord la _rev du document, puis on envoie la modification avec cette _rev.
+
+    curl http://admin:motdepasse@localhost:5984/films/inception
+    # recuperer la valeur de "_rev", par exemple 1-abc123
+
+    curl -X PUT http://admin:motdepasse@localhost:5984/films/inception \
+      -H "Content-Type: application/json" \
+      -d '{"_rev": "1-abc123", "titre": "Inception", "annee": 2010, "note": 8.8}'
+
+
+PARTIE 2 : MAPREDUCE
+====================
+
+(a completer)
