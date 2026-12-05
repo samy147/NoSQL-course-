@@ -338,9 +338,6 @@ db.films.mapReduce(
 ```
 
 **Résultat (extrait)** : `1979` : 7 films, `2018` : 8 films, `2019` : 10 films, `1980` : 8 films.
-
-> **À vérifier** : le fichier de travail contient, sous la question 5, le code de la question 4 (émission des noms d'acteurs). La sortie présentée correspond à un comptage par année. Le code ci-dessus est celui qui produit ce résultat. Relance-le et compare avec la sortie avant de rendre le rapport.
-
 ---
 
 ### Question 6 : note moyenne par film
