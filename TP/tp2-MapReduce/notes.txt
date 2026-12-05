@@ -183,4 +183,753 @@ Nombre total de films (sans group=true, CouchDB renvoie une seule ligne) :
 
 
 
+PARTIE 3 : TP MAPREDUCE avec MongoDB
+=======================
+
+Comment ça fonctionne?
+Sur mongiodb pour définir les 2 fonction map et reduce on utilise db.collection.mapReduce() qui prend 3 arguments: db.films.mapReduce(map, reduce, options)
+- map : une fonction exécutée pour chaque document de la collection. Elle appelle emit(clé, valeur).
+- reduce : une fonction qui reçoit une clé et la liste de toutes les valeurs émises pour cette clé, et renvoie un seul résultat.
+- options : filtre, tri, destination du résultat, etc.
+
+1. Lecture et application de map
+
+MongoDB parcourt les documents un par un. Pour chaque document, la fonction map est appelée, et this désigne le document en cours. Chaque appel de emit produit une paire (clé, valeur). Un document peut produire zéro, une ou plusieurs paires.
+
+2. Regroupement par clé
+
+MongoDB regroupe toutes les valeurs ayant la même clé.
+
+3. Application de reduce
+
+Pour chaque clé, reduce est appelée avec la clé et le tableau des valeurs.
+
+
+Reponses aux questions: 
+Pour répondre aux questions on va privilégier l'utilisation de mapreduc femme si dans certain	cas aggregate est plus recommandé. On va utilisé l'option {out : { inline: 1}} pour avoir le résultat dans la sortie du terminal  
+
+1. Compter le nombre total de films dans la collection.
+db.films.mapReduce(
+	function () {
+		emit("total", 1);
+	},
+	function (key, values) {
+		return Array.sum(values);
+	},
+	{out : { inline: 1}}
+)
+
+Résultat: la collection contient 278 films.
+{ results: [ { _id: 'total', value: 278 } ], ok: 1 }
+
+2. Compter le nombre de films par genre.
+Dans ce cas il faut prendre en compte le fait que un film peut ne pas avoir de genre, il faut gérer ce cas sinon on aura cette erreur 
+"Uncaught:
+MongoServerError[JSInterpreterFailure]: MapReduce internal error :: caused by :: TypeError: can't access property "forEach", this.genres is undefined :
+@:2:5
+"
+
+db.films.mapReduce(
+  function () {
+    if (!this.genre) return;
+    var genres = Array.isArray(this.genre) ? this.genre : [this.genre];
+    genres.forEach(function (genre) {
+      emit(genre, 1);
+    });
+  },
+  function (key, values) {
+    return Array.sum(values);
+  },
+  { out: { inline: 1 } }
+)
+
+Résultat:
+
+ { _id: 'Thriller', value: 10 },
+    { _id: 'War', value: 1 },
+    { _id: 'Crime', value: 29 },
+    { _id: 'Science-Fiction', value: 9 },
+    { _id: 'Comédie', value: 25 },
+    { _id: 'Drama', value: 14 },
+    { _id: 'Histoire', value: 1 },
+    { _id: 'Adventure', value: 3 },
+    { _id: 'Romance', value: 3 },
+    { _id: 'Comedy', value: 1 },
+    { _id: 'Aventure', value: 22 },
+    { _id: 'Drame', value: 96 },
+    { _id: 'Mystère', value: 6 },
+    { _id: 'Science Fiction', value: 1 },
+    { _id: 'Western', value: 3 },
+    { _id: 'Fantasy', value: 2 },
+    { _id: 'Guerre', value: 1 },
+    { _id: 'Mystery', value: 1 },
+    { _id: 'Action', value: 36 },
+    { _id: 'Musique', value: 2 },
+    { _id: 'Horreur', value: 8 },
+    { _id: 'Fantastique', value: 4 }
+  ],
+
+
+3. Compter le nombre de films réalisés par chaque réalisateur.
+db.films.mapReduce(
+  function () {
+    if (!this.director) return;
+    var full_name = this.director.first_name + " " + this.director.last_name;
+    emit(full_name, 1);
+  },
+  function (key, values) {
+    return Array.sum(values);
+  },
+  { out: { inline: 1 } }
+)
+
+Résultat:
+ results: [
+    { _id: 'Jean-Jacques Annaud', value: 1 },
+    { _id: 'Luchino Visconti', value: 1 },
+    { _id: 'Tommy Lee Jones', value: 1 },
+    { _id: 'Lana Wachowski', value: 1 },
+    { _id: 'Peter Weir', value: 1 },
+    { _id: 'Michael Cimino', value: 2 },
+    { _id: 'François Ozon', value: 1 },
+    { _id: 'Jean-Luc Godard', value: 3 },
+    { _id: 'Sydney Pollack', value: 3 },
+    { _id: 'Woody Allen', value: 8 },
+    { _id: 'Gérard Oury', value: 1 },
+    { _id: 'Patrice Leconte', value: 2 },
+    { _id: 'Tim Burton', value: 2 },
+    { _id: 'Vittorio De Sica', value: 1 },
+    { _id: 'Alejandro González Iñárritu', value: 2 },
+    { _id: 'David Lean', value: 1 },
+    { _id: 'Akira Kurosawa', value: 3 },
+    { _id: 'John Cassavetes', value: 3 },
+    { _id: 'Sam Mendes', value: 1 },
+    { _id: 'Alfred Hitchcock', value: 10 },
+    { _id: 'Richard Marquand', value: 1 },
+    { _id: 'Richard Fleischer', value: 1 },
+    { _id: 'Sólveig Anspach', value: 1 },
+    { _id: 'Thomas Lilti', value: 2 },
+    { _id: 'Valerie Faris', value: 1 },
+    { _id: 'Adam McKay', value: 1 },
+    { _id: 'Rian Johnson', value: 2 },
+    { _id: 'Fernando Meirelles', value: 1 },
+    { _id: 'Francis Ford Coppola', value: 6 },
+    { _id: 'Ridley Scott', value: 6 },
+    { _id: 'Charles Laughton', value: 1 },
+    { _id: 'Quentin Tarantino', value: 7 },
+    { _id: 'Mati Diop', value: 1 },
+    { _id: 'Sidney Lumet', value: 1 },
+    { _id: 'J.J. Abrams', value: 2 },
+    { _id: 'Orson Welles', value: 1 },
+    { _id: 'Wolfgang Petersen', value: 1 },
+    { _id: 'Charlie Chaplin', value: 4 },
+    { _id: 'Jacques Tati', value: 1 },
+    { _id: 'Peter Farrelly', value: 1 },
+    { _id: 'Stéphane Brizé', value: 1 },
+    { _id: 'Bong Joon-ho', value: 2 },
+    { _id: 'Renny Harlin', value: 1 },
+    { _id: 'Jeff Nichols', value: 3 },
+    { _id: 'Darren Aronofsky', value: 1 },
+    { _id: 'Jean-Pierre Melville', value: 3 },
+    { _id: 'Roman Polański', value: 7 },
+    { _id: 'Paul Verhoeven', value: 5 },
+    { _id: 'Abel Ferrara', value: 2 },
+    { _id: 'Gilles Lellouche', value: 1 },
+    { _id: 'François Truffaut', value: 4 },
+    { _id: 'Jonathan Demme', value: 1 },
+    { _id: 'F.W. Murnau', value: 1 },
+    { _id: 'Nicolas Pariser', value: 1 },
+    { _id: 'Xavier Legrand', value: 1 },
+    { _id: 'Ethan Coen', value: 1 },
+    { _id: 'John Boorman', value: 1 },
+    { _id: 'David Fincher', value: 4 },
+    { _id: 'Éric Rohmer', value: 2 },
+    { _id: 'Bryan Singer', value: 1 },
+    { _id: 'Joel Coen', value: 2 },
+    { _id: 'Stanley Donen', value: 1 },
+    { _id: 'Denis Villeneuve', value: 4 },
+    { _id: 'Michael Curtiz', value: 2 },
+    { _id: 'Philippe Lioret', value: 1 },
+    { _id: 'Andrey Zvyagintsev', value: 1 },
+    { _id: 'Andrei Tarkovsky', value: 3 },
+    { _id: 'Sofia Coppola', value: 2 },
+    { _id: 'Steven Spielberg', value: 13 },
+    { _id: 'James Cameron', value: 3 },
+    { _id: 'Jean Renoir', value: 1 },
+    { _id: 'Ang Lee', value: 3 },
+    { _id: 'Terrence Malick', value: 2 },
+    { _id: 'Jacques Demy', value: 1 },
+    { _id: 'Martin McDonagh', value: 1 },
+    { _id: 'Christopher Nolan', value: 7 },
+    { _id: 'Philippe de Broca', value: 1 },
+    { _id: 'John McTiernan', value: 3 },
+    { _id: 'Alain Resnais', value: 1 },
+    { _id: 'Kenneth Lonergan', value: 1 },
+    { _id: 'John Woo', value: 3 },
+    { _id: 'Thierry de Peretti', value: 1 },
+    { _id: 'Henri-Georges Clouzot', value: 1 },
+    { _id: 'Yorgos Lanthimos', value: 1 },
+    { _id: 'Ladj Ly', value: 1 },
+    { _id: 'Ingmar Bergman', value: 5 },
+    { _id: 'Justine Triet', value: 1 },
+    { _id: 'Michel Hazanavicius', value: 2 },
+    { _id: 'Martin Scorsese', value: 4 },
+    { _id: 'Sam Raimi', value: 3 },
+    { _id: 'John Ford', value: 1 },
+    { _id: 'Fritz Lang', value: 1 },
+    { _id: 'Brian De Palma', value: 1 },
+    { _id: 'Lars von Trier', value: 2 },
+    { _id: 'Nicolas Silhol', value: 1 },
+    { _id: 'George Lucas', value: 5 },
+    { _id: 'Michael Mann', value: 5 },
+    { _id: 'Céline Sciamma', value: 1 },
+    { _id: 'Miloš Forman', value: 2 },
+    { _id: 'Florian Henckel von Donnersmarck', value: 1 },
+    { _id: 'John Carpenter', value: 1 },
+    { _id: 'Bruno Podalydès', value: 1 },
+    { _id: 'Federico Fellini', value: 1 },
+    { _id: 'Irvin Kershner', value: 1 },
+    { _id: 'Pietro Marcello', value: 1 },
+    { _id: 'James Gray', value: 1 },
+    { _id: 'Andrew Davis', value: 1 },
+    { _id: 'Georges Lautner', value: 1 },
+    { _id: 'Christophe Honoré', value: 1 },
+    { _id: 'Peter Jackson', value: 3 },
+    { _id: 'Dominik Moll', value: 1 },
+    { _id: 'Charles Vidor', value: 1 },
+    { _id: 'David Lynch', value: 2 },
+    { _id: 'Len Wiseman', value: 1 },
+    { _id: 'Michel Gondry', value: 2 },
+    { _id: 'David Cronenberg', value: 4 },
+    { _id: 'Sergio Leone', value: 1 },
+    { _id: 'Gene Kelly', value: 1 },
+    { _id: 'André Téchiné', value: 1 },
+    { _id: 'Jordan Peele', value: 1 },
+    { _id: 'William Wyler', value: 1 },
+    { _id: 'Clint Eastwood', value: 2 },
+    { _id: 'Lilly Wachowski', value: 1 },
+    { _id: 'John Huston', value: 1 },
+    { _id: 'Alan J. Pakula', value: 1 },
+    { _id: 'Alain Corneau', value: 1 },
+    { _id: 'Martin Campbell', value: 1 },
+    { _id: 'Stanley Kubrick', value: 7 },
+    { _id: 'Mikhaël Hers', value: 1 },
+    { _id: 'Jacques Audiard', value: 2 },
+    { _id: 'Billy Wilder', value: 3 },
+    { _id: 'Luc Besson', value: 1 },
+    { _id: 'Luis Buñuel', value: 1 }
+  ],
+
+
+4. Compter le nombre d’acteurs uniques apparaissant dans tous les films.
+db.films.mapReduce(
+  function () {
+    if (!this.actors) return;
+    this.actors.forEach(function (acteur) {
+      var nom = acteur.first_name + " " + acteur.last_name;
+      emit(nom, 1);
+    });
+  },
+  function (key, values) {
+    return Array.sum(values);
+  },
+  { out: { inline: 1 } }
+).results.length
+
+Resultat: 1210 acteurs différent
+
+5. Lister le nombre de films par année de sortie.
+db.films.mapReduce(
+  function () {
+    if (!this.actors) return;
+    this.actors.forEach(function (acteur) {
+      var nom = acteur.first_name + " " + acteur.last_name;
+      emit(nom, 1);
+    });
+  },
+  function (key, values) {
+    return Array.sum(values);
+  },
+  { out: { inline: 1 } }
+);
+Résultat:
+{
+  results: [
+    { _id: 1976, value: 2 }, { _id: 1966, value: 3 }, { _id: 1982, value: 4 },
+    { _id: 1949, value: 1 }, { _id: 1972, value: 4 }, { _id: 2001, value: 3 },
+    { _id: 1948, value: 1 }, { _id: 1981, value: 3 }, { _id: 1941, value: 1 },
+    { _id: 1979, value: 7 }, { _id: 1950, value: 2 }, { _id: 1969, value: 1 },
+    { _id: 1943, value: 1 }, { _id: 2014, value: 2 }, { _id: 1958, value: 2 },
+    { _id: 1963, value: 4 }, { _id: 2018, value: 8 }, { _id: 1956, value: 2 },
+    { _id: 1971, value: 1 }, { _id: 1977, value: 4 }, { _id: 1989, value: 2 },
+    { _id: 1974, value: 4 }, { _id: 2006, value: 8 }, { _id: 1944, value: 1 },
+    { _id: 1999, value: 6 }, { _id: 1951, value: 1 }, { _id: 1962, value: 1 },
+    { _id: 1983, value: 1 }, { _id: 1986, value: 3 }, { _id: 2000, value: 5 },
+    { _id: 1967, value: 5 }, { _id: 1988, value: 3 }, { _id: 1936, value: 2 },
+    { _id: 1946, value: 2 }, { _id: 1987, value: 2 }, { _id: 1978, value: 4 },
+    { _id: 1964, value: 1 }, { _id: 1998, value: 2 }, { _id: 2012, value: 4 },
+    { _id: 1960, value: 5 }, { _id: 2015, value: 4 }, { _id: 1975, value: 6 },
+    { _id: 2009, value: 3 }, { _id: 1997, value: 6 }, { _id: 1993, value: 4 },
+    { _id: 1937, value: 1 }, { _id: 1931, value: 1 }, { _id: 2019, value: 10 },
+    { _id: 1959, value: 4 }, { _id: 1927, value: 1 }, { _id: 2005, value: 9 },
+    { _id: 1965, value: 1 }, { _id: 1995, value: 7 }, { _id: 1991, value: 3 },
+    { _id: 2007, value: 4 }, { _id: 1970, value: 2 }, { _id: 1947, value: 1 },
+    { _id: 1957, value: 3 }, { _id: 1985, value: 2 }, { _id: 2013, value: 3 },
+    { _id: 1940, value: 3 }, { _id: 2011, value: 5 }, { _id: 2003, value: 4 },
+    { _id: 1984, value: 4 }, { _id: 2008, value: 2 }, { _id: 1990, value: 7 },
+    { _id: 1980, value: 8 }, { _id: 1952, value: 2 }, { _id: 2010, value: 6 },
+    { _id: 2017, value: 9 }, { _id: 1992, value: 6 }, { _id: 1994, value: 1 },
+    { _id: 2016, value: 5 }, { _id: 1921, value: 1 }, { _id: 1942, value: 1 },
+    { _id: 1955, value: 1 }, { _id: 2004, value: 4 }, { _id: 1996, value: 4 },
+    { _id: 1954, value: 2 }, { _id: 1968, value: 2 }, { _id: 1973, value: 3 },
+    { _id: 2002, value: 5 }
+  ],
+  ok: 1
+}
+
+
+6. Calculer la note moyenne par film à partir du tableau grades.
+
+db.films.mapReduce(
+  function () {
+    if (!this.grades || this.grades.length === 0) return;
+    var somme = 0;
+    this.grades.forEach(function (grade) {
+      somme += grade.note;
+    });
+    var note = somme / this.grades.length;
+    emit(this.title, note);
+  },
+  function (key, values) {
+    return values[0];
+  },
+  { out: { inline: 1 } }
+)
+
+
+Résultat: (échantillon)
+{
+  results: [
+    { _id: 'Faux-semblants', value: 46.5 },
+    { _id: 'Fenêtre sur cour', value: 39.25 },
+    { _id: 'Raging Bull', value: 48.5 },
+    { _id: 'La Ligne rouge', value: 25.5 },
+    { _id: 'Les Bronzés font du ski', value: 59.5 },
+    { _id: 'La Favorite', value: 58.75 },
+    { _id: 'Snowpiercer : Le Transperceneige', value: 47.75 },
+    { _id: 'Knives Out', value: 15.5 },
+    { _id: 'Lost in Translation', value: 57 },
+    { _id: 'Chinatown', value: 25.25 },
+    { _id: 'Collatéral', value: 46.75 },
+    { _id: "Vol au dessus d'un nid de coucou", value: 45.25 },
+    { _id: "Jusqu'à la garde", value: 49.75 },
+    { _id: 'Kill Bill : Volume 2', value: 47 },
+    ....
+  ]
+}
+
+7. Calculer la note moyenne par genre.
+Raisonnement : pour répondre à la question 7, il faut regrouper les films par genre (comme à la question 2). Pour chaque film, la fonction map calcule la somme de ses notes et leur nombre, puis émet cette paire pour chacun de ses genres. La fonction reduce additionne ces sommes et ces nombres pour chaque genre. Enfin, la fonction finalize divise la somme totale par le nombre total de notes, ce qui donne la note moyenne par genre.
+
+db.films.mapReduce(
+  function () {
+    if (!this.genre || !this.grades || this.grades.length === 0) return;
+    var total = 0;
+    this.grades.forEach(function (g) {
+      total += g.note;
+    });
+    var valeur = { total: total, nombre: this.grades.length };
+    var genres = Array.isArray(this.genre) ? this.genre : [this.genre];
+    genres.forEach(function (genre) {
+      emit(genre, valeur);
+    });
+  },
+  function (key, values) {
+    var r = { total: 0, nombre: 0 };
+    values.forEach(function (v) {
+      r.total += v.total;
+      r.nombre += v.nombre;
+    });
+    return r;
+  },
+  {
+    out: { inline: 1 },
+    finalize: function (key, v) {
+      return v.total / v.nombre;
+    }
+  }
+)
+
+
+Résultat:
+{
+  results: [
+    { _id: 'Action', value: 48.22222222222222 },
+    { _id: 'Musique', value: 49.75 },
+    { _id: 'Comedy', value: 50.5 },
+    { _id: 'War', value: 70 },
+    { _id: 'Horreur', value: 45.34375 },
+    { _id: 'Aventure', value: 54.10227272727273 },
+    { _id: 'Comédie', value: 45.4 },
+    { _id: 'Crime', value: 53.060344827586206 },
+    { _id: 'Thriller', value: 46.75 },
+    { _id: 'Mystère', value: 51.291666666666664 },
+    { _id: 'Drame', value: 50.375 },
+    { _id: 'Science Fiction', value: 42.75 },
+    { _id: 'Romance', value: 48.5 },
+    { _id: 'Western', value: 47.833333333333336 },
+    { _id: 'Histoire', value: 83.75 },
+    { _id: 'Fantasy', value: 52.5 },
+    { _id: 'Drama', value: 45.910714285714285 },
+    { _id: 'Mystery', value: 15.5 },
+    { _id: 'Guerre', value: 69.5 },
+    { _id: 'Adventure', value: 62.916666666666664 },
+    { _id: 'Fantastique', value: 47 },
+    { _id: 'Science-Fiction', value: 54.94444444444444 }
+  ],
+  ok: 1
+}
+
+8. Calculer la note moyenne par réalisateur.
+Meme raisonnement que la question précédente
+
+db.films.mapReduce(
+  function () {
+    if (!this.director || !this.grades || this.grades.length === 0) return;
+    var total = 0;
+    this.grades.forEach(function (g) {
+      total += g.note;
+    });
+    var valeur = { total: total, nombre: this.grades.length };
+    var full_name = this.director.first_name + " " + this.director.last_name;
+    emit(full_name, valeur);
+  },
+  function (key, values) {
+    var r = { total: 0, nombre: 0 };
+    values.forEach(function (v) {
+      r.total += v.total;
+      r.nombre += v.nombre;
+    });
+    return r;
+  },
+  {
+    out: { inline: 1 },
+    finalize: function (key, v) {
+      return v.total / v.nombre;
+    }
+  }
+)
+
+Résultat: échantillon	
+{
+  results: [
+    { _id: 'Steven Spielberg', value: 55.48076923076923 },
+    { _id: 'David Fincher', value: 46.5 },
+    { _id: 'Sidney Lumet', value: 46.5 },
+    { _id: 'Philippe Lioret', value: 64.75 },
+    { _id: 'Akira Kurosawa', value: 35.916666666666664 },
+    { _id: 'David Lean', value: 63.25 },
+    { _id: 'André Téchiné', value: 37.5 },
+    { _id: 'Sofia Coppola', value: 47.125 },
+    { _id: 'Martin McDonagh', value: 51.75 },
+    { _id: 'Sydney Pollack', value: 62.833333333333336 },
+    { _id: 'David Cronenberg', value: 48.75 },
+    { _id: 'Richard Marquand', value: 57.5 },
+    { _id: 'Federico Fellini', value: 41 },
+    { _id: 'Martin Campbell', value: 56.25 },
+    { _id: 'Yorgos Lanthimos', value: 58.75 },
+    { _id: 'John McTiernan', value: 49.5 },
+    { _id: 'Abel Ferrara', value: 60.125 },
+    { _id: 'Alejandro González Iñárritu', value: 52.25 },
+    { _id: 'Ethan Coen', value: 55.75 },
+    { _id: 'Sam Mendes', value: 44 },
+    { _id: 'Alfred Hitchcock', value: 51.975 },
+    { _id: 'John Ford', value: 56.5 },
+    { _id: 'Luc Besson', value: 65 },
+    { _id: 'François Ozon', value: 62.5 },
+    { _id: 'Darren Aronofsky', value: 48 },
+    { _id: 'David Lynch', value: 26.125 },
+    { _id: 'Thomas Lilti', value: 36 },
+    { _id: 'Jacques Audiard', value: 57.25 },
+    { _id: 'Justine Triet', value: 44 },
+    { _id: 'John Boorman', value: 51 },
+    { _id: 'Gilles Lellouche', value: 40.75 },
+    { _id: 'Miloš Forman', value: 50 },
+    { _id: 'John Cassavetes', value: 66.33333333333333 },
+    { _id: 'Mikhaël Hers', value: 48.25 },
+    { _id: 'Jacques Demy', value: 54.75 },
+    { _id: 'Denis Villeneuve', value: 37.875 },
+    { _id: 'Fernando Meirelles', value: 37.25 },
+    { _id: 'Michael Cimino', value: 46.875 },
+    { _id: 'Jean-Pierre Melville', value: 72.91666666666667 },
+    { _id: 'Alain Resnais', value: 58 },
+    { _id: 'James Gray', value: 57 },
+    { _id: 'Ingmar Bergman', value: 47.1 },
+    { _id: 'Jordan Peele', value: 40.5 },
+    { _id: 'Billy Wilder', value: 57.666666666666664 },
+    { _id: 'Ladj Ly', value: 36.25 },
+    { _id: 'Orson Welles', value: 47.5 },
+    { _id: 'Bong Joon-ho', value: 38.25 },
+
+
+9. Trouver le film avec la note maximale la plus élevée.
+Raisonnement: pour trouver le film dont la note maximale est la plus élevée, il faut comparer les films entre eux. Or MapReduce ne compare que les valeurs qui partagent la même clé. Si on utilisait le titre comme clé, chaque film formerait son propre groupe et reduce ne verrait jamais deux films ensemble. On émet donc une clé commune, "film", pour tous les films.
+
+La fonction map parcourt les notes de chaque film et garde la plus élevée. Elle émet ensuite un objet contenant le titre du film et cette note maximale. La fonction reduce reçoit la liste de tous ces objets et parcourt cette liste en gardant, à chaque étape, l'objet dont la note est la plus élevée. Elle renvoie ce meilleur objet, qui a la même forme que ce qui est émis, comme l'exige MapReduce.
+
+db.films.mapReduce(
+  function () {
+    if (!this.grades || this.grades.length === 0) return;
+    var max = 0;
+    this.grades.forEach(function (grade) {
+      if (grade.note > max) {
+        max = grade.note;
+      }
+    });
+    emit("film", { titre: this.title, note: max });
+  },
+  function (key, values) {
+    var meilleur = values[0];
+    values.forEach(function (value) {
+      if (value.note > meilleur.note) {
+        meilleur = value;
+      }
+    });
+    return meilleur;
+  },
+  { out: { inline: 1 } }
+)
+
+Résultat: {
+  results: [
+    { _id: 'film', value: { titre: 'Star Wars, épisode IX', note: 100 } }
+  ],
+  ok: 1
+
+10. Compter le nombre de notes supérieures à 70 dans tous les films.
+db.films.mapReduce(
+  function () {
+    if (!this.grades || this.grades.length === 0) return;
+    this.grades.forEach(function (grade) {
+      if (grade.note > 70) {
+        emit("notes_sup_70", 1);
+      }
+    });
+  },
+  function (key, values) {
+    return Array.sum(values);
+  },
+  { out: { inline: 1 } }
+)
+
+Résultat: 
+
+{ results: [ { _id: 'notes_sup_70', value: 317 } ], ok: 1 }
+
+
+11. Lister tous les acteurs par genre, sans doublons.
+db.films.mapReduce(
+  function () {
+    if (!this.genre || !this.actors) return;
+    var noms = this.actors.map(function (acteur) {
+      return acteur.first_name + " " + acteur.last_name;
+    });
+    var genres = Array.isArray(this.genre) ? this.genre : [this.genre];
+    genres.forEach(function (genre) {
+      emit(genre, noms);
+    });
+  },
+  function (key, values) {
+    var uniques = {};
+    values.forEach(function (liste) {
+      liste.forEach(function (nom) {
+        uniques[nom] = true;
+      });
+    });
+    return Object.keys(uniques);
+  },
+  { out: { inline: 1 } }
+)
+
+Résultat (échantillon): 
+
+{
+      _id: 'Fantastique',
+      value: [
+        'Mark Hamill',   'Carrie Fisher',
+        'Laura Dern',    'Oscar Isaac',
+        'John Boyega',   'Adam Driver',
+        'Daisy Ridley',  'Kelly Marie Tran',
+        'Owen Wilson',   'Michael Sheen',
+        'Kurt Fuller',   'Rachel McAdams',
+        'Mimi Kennedy',  'Kirsten Dunst',
+        'Tobey Maguire', 'James Franco',
+        'Topher Grace',  'Thomas Haden Church',
+        'Willem Dafoe',  'Cliff Robertson'
+      ]
+    },
+    {
+      _id: 'Mystery',
+      value: [
+        'Christopher Plummer',
+        'Michael Shannon',
+        'Toni Collette',
+        'Daniel Craig',
+        'Jamie Lee Curtis',
+        'Chris Evans',
+        'Don Johnson',
+        'Ana de Armas',
+        'Lakeith Stanfield',
+        'Katherine Langford'
+      ]
+
+
+12. Trouver les acteurs apparaissant dans le plus grand nombre de films.
+Raisonnement: j'utilise la question 4 en triant par ordre décroissant sur le nombre de films par acteur
+
+db.films.mapReduce(
+  function () {
+    if (!this.actors) return;
+    this.actors.forEach(function (acteur) {
+      var nom = acteur.first_name + " " + acteur.last_name;
+      emit(nom, 1);
+    });
+  },
+  function (key, values) {
+    return Array.sum(values);
+  },
+  { out: { inline: 1 } }
+).results.sort(function (a, b) { return b.value - a.value; })
+
+Résultat (échantillon)
+{ _id: 'Harrison Ford', value: 13 },
+  { _id: 'Robert De Niro', value: 8 },
+  { _id: 'Kirsten Dunst', value: 7 },
+  { _id: 'Al Pacino', value: 7 },
+  { _id: 'Viggo Mortensen', value: 6 },
+  { _id: 'Samuel L. Jackson', value: 6 },
+  { _id: 'Carrie Fisher', value: 6 },
+  { _id: 'Mark Hamill', value: 5 },
+  { _id: 'Diane Keaton', value: 5 },
+  { _id: 'Catherine Deneuve', value: 5 },
+  { _id: 'John Rhys-Davies', value: 5 },
+  { _id: 'Harvey Keitel', value: 5 },
+  { _id: 'Michael Caine', value: 5 },
+  { _id: 'Bruce Willis', value: 5 },
+  { _id: 'Brad Pitt', value: 5 },
+  { _id: 'Vincent Lacoste', value: 5 },
+  { _id: 'John Hurt', value: 5 },
+  { _id: 'Anthony Daniels', value: 4 },
+
+13. Classer les films par lettre de grade majoritaire ( A , B , C , etc.)
+db.films.mapReduce(
+  function () {
+    if (!this.grades || this.grades.length === 0) return;
+    var compte = {};
+    this.grades.forEach(function (g) {
+      compte[g.grade] = (compte[g.grade] || 0) + 1;
+    });
+    var majoritaire = null;
+    var max = 0;
+    Object.keys(compte).forEach(function (lettre) {
+      if (compte[lettre] > max) {
+        max = compte[lettre];
+        majoritaire = lettre;
+      }
+    });
+    emit(majoritaire, [this.title]);
+  },
+  function (key, values) {
+    var titres = [];
+    values.forEach(function (liste) {
+      titres = titres.concat(liste);
+    });
+    return titres;
+  },
+  { out: { inline: 1 } }
+)
+
+
+14. Calculer la note moyenne par année de sortie des films.
+db.films.mapReduce(
+  function () {
+    if (this.year === undefined || !this.grades || this.grades.length === 0) return;
+    var total = 0;
+    this.grades.forEach(function (g) {
+      total += g.note;
+    });
+    emit(this.year, { total: total, nombre: this.grades.length });
+  },
+  function (key, values) {
+    var r = { total: 0, nombre: 0 };
+    values.forEach(function (v) {
+      r.total += v.total;
+      r.nombre += v.nombre;
+    });
+    return r;
+  },
+  {
+    out: { inline: 1 },
+    finalize: function (key, v) {
+      return v.total / v.nombre;
+    }
+  }
+)
+
+results: [
+    { _id: 1975, value: 52.791666666666664 },
+    { _id: 1973, value: 53.333333333333336 },
+    { _id: 2006, value: 54.125 },
+    { _id: 1927, value: 33.5 },
+    { _id: 1951, value: 57 },
+    { _id: 1976, value: 60.75 },
+    { _id: 1943, value: 47.5 },
+    { _id: 2013, value: 47.916666666666664 },
+    { _id: 2014, value: 51.875 },
+    { _id: 1993, value: 73.75 },
+    { _id: 1960, value: 51.15 },
+    { _id: 1944, value: 55.75 },
+    { _id: 2015, value: 40.25 },
+    { _id: 1985, value: 59.5 },
+    { _id: 1977, value: 53.6875 },
+    { _id: 1989, value: 50.5 },
+    { _id: 1981, value: 65.83333333333333 },
+    { _id: 1948, value: 30.75 },
+    { _id: 1970, value: 66.25 },
+
+
+
+15. Identifier les réalisateurs dont la note moyenne de tous leurs films est supérieure
+à 80.
+
+db.films.mapReduce(
+  function () {
+    if (!this.director || !this.grades || this.grades.length === 0) return;
+    var nom = this.director.first_name + " " + this.director.last_name;
+    var total = 0;
+    this.grades.forEach(function (g) {
+      total += g.note;
+    });
+    emit(nom, { total: total, nombre: this.grades.length });
+  },
+  function (key, values) {
+    var r = { total: 0, nombre: 0 };
+    values.forEach(function (v) {
+      r.total += v.total;
+      r.nombre += v.nombre;
+    });
+    return r;
+  },
+  {
+    out: { inline: 1 },
+    finalize: function (key, v) {
+      return v.total / v.nombre;
+    }
+  }
+).results.filter(function (r) { return r.value > 80; })
+
+
+Résultat: aucun film 
+
+
 
